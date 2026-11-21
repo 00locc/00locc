@@ -1,0 +1,8 @@
+# Android TV / Google TV: optional. These are real features; only remove them if you don't use them.
+com.google.android.katniss                     # Google Assistant / voice search (the remote's mic button stops working)
+com.google.android.apps.mediashell             # Chromecast built-in (you can no longer cast from your phone)
+com.google.android.youtube.tvmusic             # YouTube Music
+com.google.android.videos                      # Google TV / Play Movies app (on Google TV this feeds the "For you" tab)
+com.google.android.backdrop                    # Ambient mode photo screensaver (Android TV)
+com.google.android.apps.tv.dreamx              # Ambient mode photo screensaver (Google TV)
+com.google.android.marvin.talkback             # TalkBack screen reader (keep it if you use it)

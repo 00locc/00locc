@@ -1,0 +1,6 @@
+# Fire TV: optional. Read the notes before removing these.
+com.amazon.ftv.screensaver                     # Amazon screensaver (shows sponsored images on some versions)
+com.amazon.vizzini                             # Alexa voice control (the remote's mic button stops working)
+com.amazon.tv.forcedotaupdater.v2              # Forces system updates that can bring ads back.
+com.amazon.device.software.ota                 # System updates. Removing this also stops security fixes.
+com.amazon.device.software.ota.override        # System updates. Removing this also stops security fixes.

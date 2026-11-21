@@ -1,0 +1,10 @@
+# Android TV / Google TV: safe to turn off.
+# Ads, tracking and extras that nothing else depends on.
+com.google.android.tvrecommendations           # "Sponsored" and suggested rows on the home screen (older Android TV)
+com.google.android.leanbacklauncher.recommendations # Recommendation rows on the classic Android TV launcher
+com.google.android.feedback                    # Sends feedback and crash reports to Google
+com.google.android.partnersetup                # Manufacturer promos and partner bookmarks
+com.google.android.play.games                  # Google Play Games
+com.google.android.tv.bugreportsender          # Uploads bug reports
+com.android.printspooler                       # Printing (TVs don't print)
+com.android.dreams.basic                       # Basic colours screensaver

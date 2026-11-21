@@ -1,0 +1,6 @@
+# Your own list. Add one package name per line, with an optional note after a #.
+# Run ./tv-debloat.sh scan to see suspicious apps on your TV, then paste the ones you want gone here.
+# They'll be turned off by ./tv-debloat.sh clean. Essential system apps are protected and always skipped.
+#
+# Example:
+# com.example.tvbrand.promotions   # Brand promo banner

@@ -1,0 +1,8 @@
+# Fire TV: safe to turn off.
+# Ads, tracking and extras that nothing else depends on.
+com.amazon.client.metrics                      # Usage tracking sent to Amazon
+com.amazon.client.metrics.api                  # Usage tracking sent to Amazon
+com.amazon.device.crashmanager                 # Uploads crash reports to Amazon
+com.amazon.kso                                 # "Special offers" ad delivery
+com.amazon.ags.app                             # Amazon GameCircle
+com.amazon.bueller.photos                      # Amazon Photos
