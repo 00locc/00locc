@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # tv-debloat.sh: remove ads and bloat from Android TV, Google TV and Fire TV over ADB,
-# and make it feel faster. Every change is logged and can be undone with `restore`.
+# and make it feel faster. Apps and settings it changes are logged and can be undone with
+# `restore`. Compiling apps and clearing caches (boost, speed) can't be undone that way.
 #
 # Usage:  ./tv-debloat.sh <command> [options]
 # Run    ./tv-debloat.sh help    for the full list.
@@ -296,33 +297,44 @@ cmd_speed() {
 
 free_ram() { tv cat /proc/meminfo | awk '/MemAvailable/ { printf "%d", $2/1024 }'; }
 
+# How Android currently runs an app: speed, speed-profile, verify, run-from-apk, ...
+compile_state() { tv dumpsys package "$1" | sed -n 's/.*\[status=\([^]]*\)\].*/\1/p' | head -n1; }
+
 # Pre-compile streaming apps to native code. A freshly installed or updated app
 # starts out half-interpreted and only gets optimised when the TV is idle, which
 # on a Fire Stick can take days: that's the lag a new app has that an old one doesn't.
+#
+# Uses speed-profile (only the code you actually use) and no -f. Compiling everything
+# (-m speed -f) can hit the TV's 9.5 minute limit on slow TVs, and that failure can leave
+# the app with no compiled code at all, slower than before.
 cmd_boost() {
   need_device
-  local pkgs="" p out n=0 t0 t1 installed
+  local pkgs="" p out n=0 found=0 t0 t1 installed
   if [ $# -gt 0 ]; then pkgs="$*"; else pkgs="$(read_list "$LISTS_DIR/boost.txt")"; fi
   installed="$(tv pm list packages | sed 's/^package://')"
-  say "${B}Compiling streaming apps for speed${N} ${D}(about 30 seconds to 2 minutes per app; the TV may freeze briefly)${N}"
+  say "${B}Compiling streaming apps for speed${N} ${D}(a few minutes per app; the TV may be slow meanwhile, so don't run this while watching)${N}"
   for p in $pkgs; do
     if ! printf '%s\n' "$installed" | grep -qx "$p"; then
       [ $# -gt 0 ] && warn "Not installed: $p"
       continue
     fi
+    found=1
+    if [ "$(compile_state "$p")" = speed ]; then ok "Already fast $p"; n=$((n + 1)); continue; fi
     t0=$(date +%s)
-    out="$(tv cmd package compile -m speed -f "$p")"
+    out="$(tv cmd package compile -m speed-profile "$p")"
     t1=$(date +%s)
     if printf '%s' "$out" | grep -q "Success"; then
-      ok "Boosted  $p ${D}($((t1 - t0))s)${N}"; n=$((n + 1))
+      ok "Boosted  $p ${D}($((t1 - t0))s, now: $(compile_state "$p"))${N}"; n=$((n + 1))
     else
-      warn "Couldn't boost $p ${D}($(printf '%s' "$out" | head -n1))${N}"
+      warn "Couldn't boost $p ${D}($(printf '%s' "$out" | head -n1); now: $(compile_state "$p"))${N}"
     fi
   done
-  [ "$n" -gt 0 ] || { warn "None of the apps in lists/boost.txt are installed. Add your app's package name there, or run: ./tv-debloat.sh boost <package>"; return 1; }
+  [ "$found" = 1 ] || { warn "None of the apps in lists/boost.txt are installed. Add your app's package name there, or run: ./tv-debloat.sh boost <package>"; return 1; }
+  [ "$n" -gt 0 ] || { warn "No apps could be boosted"; return 1; }
   local before; before="$(free_ram)"
   tv am kill-all >/dev/null
   ok "Closed apps running in the background ${D}(free memory ${before} MB → $(free_ram) MB)${N}"
+  say "${D}New app? Use it for a few minutes before boosting, so the TV knows which parts to compile.${N}"
   say "${D}Run boost again after an app updates: updates throw the compiled code away.${N}"
 }
 
@@ -427,7 +439,8 @@ ${B}Clean up${N}
 
 ${B}Safety${N}
   backup                 Save the current app list and settings
-  restore [package]      Undo every change this script made (or just one package)
+  restore [package]      Bring back apps and settings this script changed (or just one package).
+                         Doesn't undo boost or cleared caches
   reboot                 Restart the TV
 
 Your own additions go in lists/custom.txt, one package name per line.

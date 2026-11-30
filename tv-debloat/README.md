@@ -5,7 +5,7 @@ Remove ads, tracking and bloatware from your TV and make it feel faster.
 - **Android TV, Google TV and Fire TV:** full cleanup with `tv-debloat.sh` (this folder).
 - **Samsung, LG, Roku, Vizio and others:** these can't be modified, but you can still block most ads. See [Other TVs](#other-tvs) at the bottom.
 
-Nothing here roots or permanently modifies the TV. Apps are only *turned off* for your user, and every change is logged, so `./tv-debloat.sh restore` puts everything back. A factory reset also undoes everything.
+Nothing here roots or permanently modifies the TV. Apps are only *turned off* for your user, and every app or setting changed is logged, so `./tv-debloat.sh restore` puts them back. The exceptions are `boost` and the cache clearing and app optimising in `speed`: those aren't logged, and `restore` doesn't undo them. A factory reset also undoes everything.
 
 ---
 
@@ -58,17 +58,17 @@ Or do the clean, speed, boost and adblock steps in one go: `./tv-debloat.sh all`
 | `clean` | Turns off everything in the **safe** list. Add `--dry-run` to preview, `--yes` to skip the question |
 | `clean --extra` | Also turns off **optional** features: voice assistant, Chromecast, screensavers and so on. Check `scan` first, since you may use some of these |
 | `speed` | Animations at 0.5x. `speed --off` turns them off completely, `speed --reset` returns to normal |
-| `boost` | Pre-compiles your streaming apps (ARVIO, Nuvio, Stremio, listed in `lists/boost.txt`) so they stop lagging, then frees memory. Run it again after an app updates |
+| `boost` | Pre-compiles your streaming apps (ARVIO, Nuvio, Stremio, listed in `lists/boost.txt`) so they stop lagging, then frees memory. Takes a few minutes per app, so don't run it while watching. Run it again after an app updates |
 | `memory` | Shows free memory and which apps are using the most |
 | `adblock` | Private DNS through AdGuard (free). Also `adblock mullvad`, `adblock nextdns <id>`, `adblock off` |
 | `backup` | Saves the app list and settings to `backups/` (done automatically before `clean`) |
-| `restore` | Undoes every change. `restore <package>` brings back just one app |
+| `restore` | Brings back the apps and settings that were changed (not `boost` or cleared caches). `restore <package>` brings back just one app |
 
 ### When a streaming app lags (ARVIO, Nuvio and others)
 
 A newly installed or just-updated app runs partly in a slow, interpreted mode until the TV optimises it while idle, which on a Fire Stick can take days. That's why an app installed today feels sluggish next to one you've had for months.
 
-1. **`./tv-debloat.sh boost`** compiles those apps fully, right away. Add other apps to `lists/boost.txt`.
+1. **`./tv-debloat.sh boost`** compiles the parts of those apps you use most, right away. Use a new app for a few minutes first, so the TV knows which parts those are. Add other apps to `lists/boost.txt`.
 2. **Turn off trailers in ARVIO.** Autoplaying trailers on the Home screen are the heaviest thing it does on a Fire Stick. In **Settings → Trailers**, turn off **Trailer Auto-Play**. If you'd rather keep them, raise **Trailer Delay** and turn off **Trailer Sound**.
 3. **Use Nuvio's recommended settings for your device.** Nuvio suggests playback and buffer settings based on how much memory the device has; pick those.
 4. **Close what's running in the background.** `./tv-debloat.sh memory` shows what's using memory, and `boost` closes background apps when it finishes.
