@@ -294,6 +294,57 @@ cmd_speed() {
   fi
 }
 
+free_ram() { tv cat /proc/meminfo | awk '/MemAvailable/ { printf "%d", $2/1024 }'; }
+
+# Pre-compile streaming apps to native code. A freshly installed or updated app
+# starts out half-interpreted and only gets optimised when the TV is idle, which
+# on a Fire Stick can take days: that's the lag a new app has that an old one doesn't.
+cmd_boost() {
+  need_device
+  local pkgs="" p out n=0 t0 t1 installed
+  if [ $# -gt 0 ]; then pkgs="$*"; else pkgs="$(read_list "$LISTS_DIR/boost.txt")"; fi
+  installed="$(tv pm list packages | sed 's/^package://')"
+  say "${B}Compiling streaming apps for speed${N} ${D}(about 30 seconds to 2 minutes per app; the TV may freeze briefly)${N}"
+  for p in $pkgs; do
+    if ! printf '%s\n' "$installed" | grep -qx "$p"; then
+      [ $# -gt 0 ] && warn "Not installed: $p"
+      continue
+    fi
+    t0=$(date +%s)
+    out="$(tv cmd package compile -m speed -f "$p")"
+    t1=$(date +%s)
+    if printf '%s' "$out" | grep -q "Success"; then
+      ok "Boosted  $p ${D}($((t1 - t0))s)${N}"; n=$((n + 1))
+    else
+      warn "Couldn't boost $p ${D}($(printf '%s' "$out" | head -n1))${N}"
+    fi
+  done
+  [ "$n" -gt 0 ] || { warn "None of the apps in lists/boost.txt are installed. Add your app's package name there, or run: ./tv-debloat.sh boost <package>"; return 1; }
+  local before; before="$(free_ram)"
+  tv am kill-all >/dev/null
+  ok "Closed apps running in the background ${D}(free memory ${before} MB → $(free_ram) MB)${N}"
+  say "${D}Run boost again after an app updates: updates throw the compiled code away.${N}"
+}
+
+# Show what's using memory. On a Fire Stick, apps that keep running in the background are the main cause of lag.
+cmd_memory() {
+  need_device
+  say "${B}Free memory:${N} $(free_ram) MB"
+  say ""
+  say "${B}Biggest memory users right now${N}"
+  tv dumpsys meminfo | awk '
+    /Total PSS by process:|Total RSS by process:/ { on = 1; next }
+    on && /^$/ { exit }
+    on {
+      sub(/^[ \t]+/, "")
+      kb = $1; gsub(/[,K:]/, "", kb)
+      name = $2
+      if (kb + 0 > 0) printf "  %6d MB  %s\n", kb / 1024, name
+    }' | head -n 12
+  say ""
+  say "${D}Anything near the top that you don't use? Add it to lists/custom.txt and run: ./tv-debloat.sh clean${N}"
+}
+
 cmd_adblock() {
   need_device
   local sdk; sdk="$(tv getprop ro.build.version.sdk)"
@@ -349,6 +400,7 @@ cmd_all() {
   cmd_info; say ""
   cmd_clean "$@" || return 1; say ""
   cmd_speed; say ""
+  cmd_boost || true; say ""
   cmd_adblock adguard; say ""
   say "${B}All done.${N} Restart the TV to finish: ./tv-debloat.sh reboot"
 }
@@ -367,9 +419,11 @@ ${B}Clean up${N}
                          Turn off ads, tracking and bloat apps. --extra also removes optional
                          features like voice assistant and Chromecast (scan shows which)
   speed [--off|--reset]  Faster animations (0.5x; --off = none), clear caches, optimise apps
+  boost [package ...]    Pre-compile streaming apps (lists/boost.txt) so they stop lagging, then free memory
+  memory                 Show free memory and which apps are using the most
   adblock [adguard|mullvad|nextdns <id>|off]
                          Block ad and tracking servers for the whole TV with private DNS
-  all [--extra] [--yes]  clean + speed + adblock in one go
+  all [--extra] [--yes]  clean + speed + boost + adblock in one go
 
 ${B}Safety${N}
   backup                 Save the current app list and settings
@@ -389,6 +443,8 @@ main() {
     backup)  cmd_backup ;;
     clean)   cmd_clean "$@" ;;
     speed)   cmd_speed "$@" ;;
+    boost)   cmd_boost "$@" ;;
+    memory)  cmd_memory ;;
     adblock) cmd_adblock "$@" ;;
     all)     cmd_all "$@" ;;
     restore) cmd_restore "$@" ;;

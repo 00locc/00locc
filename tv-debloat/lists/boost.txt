@@ -1,0 +1,7 @@
+# Apps that `./tv-debloat.sh boost` pre-compiles for speed. Add yours, one package name per line.
+# Not sure of an app's package name? Run: adb shell pm list packages | grep -i <part-of-the-name>
+com.arvio.tv                                   # ARVIO
+com.arvio.tv.beta                              # ARVIO (beta builds)
+com.nuvio.tv                                   # Nuvio TV
+com.nuvio.app                                  # Nuvio (phone build, if you sideloaded that one)
+com.stremio.one                                # Stremio

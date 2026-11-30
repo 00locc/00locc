@@ -46,7 +46,7 @@ cd tv-debloat
 ./tv-debloat.sh reboot
 ```
 
-Or do the clean, speed and adblock steps in one go: `./tv-debloat.sh all`.
+Or do the clean, speed, boost and adblock steps in one go: `./tv-debloat.sh all`.
 
 ### Commands
 
@@ -58,9 +58,28 @@ Or do the clean, speed and adblock steps in one go: `./tv-debloat.sh all`.
 | `clean` | Turns off everything in the **safe** list. Add `--dry-run` to preview, `--yes` to skip the question |
 | `clean --extra` | Also turns off **optional** features: voice assistant, Chromecast, screensavers and so on. Check `scan` first, since you may use some of these |
 | `speed` | Animations at 0.5x. `speed --off` turns them off completely, `speed --reset` returns to normal |
+| `boost` | Pre-compiles your streaming apps (ARVIO, Nuvio, Stremio, listed in `lists/boost.txt`) so they stop lagging, then frees memory. Run it again after an app updates |
+| `memory` | Shows free memory and which apps are using the most |
 | `adblock` | Private DNS through AdGuard (free). Also `adblock mullvad`, `adblock nextdns <id>`, `adblock off` |
 | `backup` | Saves the app list and settings to `backups/` (done automatically before `clean`) |
 | `restore` | Undoes every change. `restore <package>` brings back just one app |
+
+### When a streaming app lags (ARVIO, Nuvio and others)
+
+A newly installed or just-updated app runs partly in a slow, interpreted mode until the TV optimises it while idle, which on a Fire Stick can take days. That's why an app installed today feels sluggish next to one you've had for months.
+
+1. **`./tv-debloat.sh boost`** compiles those apps fully, right away. Add other apps to `lists/boost.txt`.
+2. **Turn off trailers in ARVIO.** Autoplaying trailers on the Home screen are the heaviest thing it does on a Fire Stick. In **Settings → Trailers**, turn off **Trailer Auto-Play**. If you'd rather keep them, raise **Trailer Delay** and turn off **Trailer Sound**.
+3. **Use Nuvio's recommended settings for your device.** Nuvio suggests playback and buffer settings based on how much memory the device has; pick those.
+4. **Close what's running in the background.** `./tv-debloat.sh memory` shows what's using memory, and `boost` closes background apps when it finishes.
+
+### Opening shows in ARVIO from the Fire TV home screen
+
+This isn't possible on Fire TV. When you click a show on the Fire TV home screen, it opens one of Amazon's partner apps (Prime Video, Netflix and so on), and Amazon doesn't let sideloaded apps join that list. ARVIO does publish a "Continue watching" row to the home screen, but only Android TV and Google TV display it.
+
+What you can do instead:
+- **Put ARVIO first in your apps row.** Highlight it under Your Apps, press the ☰ (menu) button on the remote, and choose **Move to front**.
+- **Open Stremio links in ARVIO.** ARVIO handles `stremio://` links, so when you open one (for example, to install an addon) you can choose ARVIO instead of Stremio.
 
 ### Add your own apps
 
