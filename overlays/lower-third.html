@@ -144,6 +144,11 @@ textarea { min-height: 170px; font-size: 13px; line-height: 1.5; resize: vertica
 .inline { display: flex; gap: 10px; align-items: center; }
 .inline input[type=text], .inline select { flex: 1; min-width: 0; }
 .autosave { font-size: 12px; color: var(--muted); margin: 0 0 14px; }
+.autosave .ok { color: #15803d; font-weight: 600; }
+.warn { border-radius: 10px; padding: 12px 14px; margin: 0 0 14px; font-size: 14px; line-height: 1.5; }
+.warn.bad { background: #fde8e8; color: #7f1d1d; border: 1px solid #f5b5b5; }
+.warn.soft { background: #fff6dc; color: #6b4e00; border: 1px solid #f0d78c; }
+.warn b { font-weight: 700; }
 input[type=color] { width: 44px; height: 38px; border: 1px solid var(--line); border-radius: 8px; padding: 2px; background: var(--page); }
 .swatches { display: flex; gap: 6px; flex-wrap: wrap; }
 .swatches button { position: relative; width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--panel); outline: 1px solid var(--line); cursor: pointer; padding: 0; }
@@ -446,9 +451,10 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   var app = document.getElementById("app");
   app.innerHTML =
     '<div class="maker">' +
-      '<h1>Lower Third Maker <span class="ver">Version 14</span></h1>' +
+      '<h1>Lower Third Maker <span class="ver">Version 15</span></h1>' +
       '<p class="sub">Type a name and role, pick a look, then <b>Copy Wirecast link</b> (for an animated Web Page shot) or <b>Download PNG</b> (a still image you can drag into Wirecast).</p>' +
-      '<p class="autosave">Everything you type is kept automatically in this browser. Use <b>Save this service</b> (under the list) to keep named copies.</p>' +
+      '<div id="storeWarn"></div>' +
+      '<p class="autosave"><span id="saveStatus">Everything you type is kept automatically in this browser.</span> Use <b>Save this service</b> (under the list) to keep named copies.</p>' +
       '<datalist id="dl-section"></datalist><datalist id="dl-role"></datalist><datalist id="dl-name"></datalist>' +
       '<div class="grid">' +
         '<div class="card">' +
@@ -1236,7 +1242,34 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     } catch (e) {}
     return Object.assign({}, DEFAULTS);
   }
-  function save(s) { try { localStorage.setItem("lt-maker", JSON.stringify(s)); } catch (e) {} }
+  // Autosave, with a visible status so a browser that refuses to save is never silent.
+  var saveOk = null, lastShown = "";
+  function save(s) {
+    var ok;
+    try {
+      var text = JSON.stringify(s);
+      localStorage.setItem("lt-maker", text);
+      ok = localStorage.getItem("lt-maker") === text;
+    } catch (e) { ok = false; }
+    if (ok !== saveOk) { saveOk = ok; showStoreWarning(); }
+    var st = $("saveStatus");
+    if (st && ok) {
+      var t = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+      if (t !== lastShown) { lastShown = t; st.innerHTML = '<span class="ok">✓ Saved in this browser at ' + t + '.</span>'; }
+    } else if (st) st.textContent = "Not saved: this browser is blocking storage.";
+  }
+  function isSafari() { var ua = navigator.userAgent; return /Safari\//.test(ua) && !/Chrome|Chromium|CriOS|Edg\//.test(ua); }
+  function showStoreWarning() {
+    var box = $("storeWarn"); if (!box) return;
+    if (saveOk === false) {
+      box.innerHTML = '<div class="warn bad"><b>Your changes are not being saved.</b> This browser is blocking the maker from saving. ' +
+        'Open this file in <b>Google Chrome</b> instead (right-click the file → Open With → Google Chrome), ' +
+        'or click <b>Save backup file</b> under the list before you close.</div>';
+    } else if (location.protocol === "file:" && isSafari()) {
+      box.innerHTML = '<div class="warn soft"><b>Tip:</b> Safari can forget your work when it closes. For saving that sticks, open this file in ' +
+        '<b>Google Chrome</b> (right-click the file → Open With → Google Chrome). In Safari, click <b>Save backup file</b> under the list before you close.</div>';
+    } else box.innerHTML = "";
+  }
 
   renderSaved();
   if (logoOriginal) measureLogo(logoOriginal, function () {});
