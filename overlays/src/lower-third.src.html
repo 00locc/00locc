@@ -132,6 +132,8 @@ input[type=text], select, textarea {
 }
 textarea { min-height: 170px; font-size: 13px; line-height: 1.5; resize: vertical; }
 .inline { display: flex; gap: 10px; align-items: center; }
+.inline input[type=text], .inline select { flex: 1; min-width: 0; }
+.autosave { font-size: 12px; color: var(--muted); margin: 0 0 14px; }
 input[type=color] { width: 44px; height: 38px; border: 1px solid var(--line); border-radius: 8px; padding: 2px; background: var(--page); }
 .swatches { display: flex; gap: 6px; flex-wrap: wrap; }
 .swatches button { position: relative; width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--panel); outline: 1px solid var(--line); cursor: pointer; padding: 0; }
@@ -418,14 +420,16 @@ details.more .inline { margin-top: 2px; }
   var app = document.getElementById("app");
   app.innerHTML =
     '<div class="maker">' +
-      '<h1>Lower Third Maker <span class="ver">Version 13</span></h1>' +
+      '<h1>Lower Third Maker <span class="ver">Version 14</span></h1>' +
       '<p class="sub">Type a name and role, pick a look, then <b>Copy Wirecast link</b> (for an animated Web Page shot) or <b>Download PNG</b> (a still image you can drag into Wirecast).</p>' +
+      '<p class="autosave">Everything you type is kept automatically in this browser. Use <b>Save this service</b> (under the list) to keep named copies.</p>' +
+      '<datalist id="dl-section"></datalist><datalist id="dl-role"></datalist><datalist id="dl-name"></datalist>' +
       '<div class="grid">' +
         '<div class="card">' +
           '<h2>Details</h2>' +
-          '<label for="f-section">Section tag</label><input type="text" id="f-section" placeholder="e.g. Divine Service">' +
-          '<label for="f-role">Role</label><input type="text" id="f-role" placeholder="e.g. Scripture Reading">' +
-          '<label for="f-name">Name</label><input type="text" id="f-name" placeholder="e.g. Elder Kwame Asante">' +
+          '<label for="f-section">Section tag</label><input type="text" id="f-section" list="dl-section" placeholder="e.g. Divine Service">' +
+          '<label for="f-role">Role</label><input type="text" id="f-role" list="dl-role" placeholder="e.g. Scripture Reading">' +
+          '<label for="f-name">Name</label><input type="text" id="f-name" list="dl-name" placeholder="e.g. Elder Kwame Asante">' +
           '<label for="f-theme">Look</label><select id="f-theme"></select>' +
           '<details class="more" id="styleBox"><summary>Text style (font, size, boldness…)</summary>' +
             '<div class="seg" id="styleSeg"><button type="button" data-t="name">Name</button><button type="button" data-t="role">Role</button><button type="button" data-t="tag">Tag</button></div>' +
@@ -489,12 +493,24 @@ details.more .inline { margin-top: 2px; }
             '<textarea id="f-program" spellcheck="false"></textarea>' +
             '<div class="btns"><button class="btn primary" id="b-zip">Download all PNGs (ZIP)</button></div>' +
             '<div class="list" id="list"></div>' +
+            '<div class="addbox" id="savebox">' +
+              '<h3>Save this service</h3>' +
+              '<div class="hint" style="margin:0">Saves the whole list and all your settings so you can open them again later.</div>' +
+              '<label for="sv-name">Save as</label>' +
+              '<div class="inline"><input type="text" id="sv-name" placeholder="e.g. Sabbath 6 Dec"><button class="btn primary" type="button" id="b-save">Save</button></div>' +
+              '<label for="sv-list">Saved services</label>' +
+              '<div class="inline"><select id="sv-list"></select><button class="btn" type="button" id="b-load">Open</button><button class="btn" type="button" id="b-del">Delete</button></div>' +
+              '<div class="hint">Saved services stay in this browser on this computer. For a copy that never gets lost, also save a backup file into your Overlays folder.</div>' +
+              '<div class="btns"><button class="btn sm" type="button" id="b-export">Save backup file</button>' +
+              '<button class="btn sm" type="button" id="b-import">Open backup file</button>' +
+              '<input type="file" id="f-import" accept=".json,application/json" hidden></div>' +
+            '</div>' +
             '<div class="addbox">' +
               '<h3>Add an overlay</h3>' +
               '<div class="hint" style="margin:0">For anything else: a welcome message, a hymn number, an announcement…</div>' +
-              '<label for="a-tag">Small tag on top (optional)</label><input type="text" id="a-tag" placeholder="e.g. Announcement">' +
-              '<label for="a-main">Main text</label><input type="text" id="a-main" placeholder="e.g. Welcome to our livestream">' +
-              '<label for="a-sub">Line underneath (optional)</label><input type="text" id="a-sub" placeholder="e.g. Hymn 123">' +
+              '<label for="a-tag">Small tag on top (optional)</label><input type="text" id="a-tag" list="dl-section" placeholder="e.g. Announcement">' +
+              '<label for="a-main">Main text</label><input type="text" id="a-main" list="dl-name" placeholder="e.g. Welcome to our livestream">' +
+              '<label for="a-sub">Line underneath (optional)</label><input type="text" id="a-sub" list="dl-role" placeholder="e.g. Hymn 123">' +
               '<div class="btns"><button class="btn primary" type="button" id="b-add">+ Add overlay</button></div>' +
             '</div>' +
           '</div>' +
@@ -605,6 +621,7 @@ details.more .inline { margin-top: 2px; }
       nameDX: o.nameDX, nameDY: o.nameDY, nameScale: o.nameScale, roleDX: o.roleDX, roleDY: o.roleDY, roleScale: o.roleScale,
       textStyle: textStyle, tagScale: tagScale };
     syncStyleControls();
+    fillSuggestions();
     // Pickers show the current colour, or the look's default when not changed.
     $("c-plate").value = extraColors.plate || (o.theme === "light" ? "#ffffff" : "#0c162e");
     $("c-name").value = extraColors.name || (o.theme === "light" ? "#0f1b33" : "#ffffff");
@@ -1094,6 +1111,95 @@ details.more .inline { margin-top: 2px; }
     var t = $("toast"); t.textContent = msg; t.classList.add("show");
     clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.classList.remove("show"); }, 3200);
   }
+  // ---------- Saved services ----------
+  function savedList() {
+    try { var a = JSON.parse(localStorage.getItem("lt-saved") || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; }
+  }
+  function storeSaved(a) {
+    try { localStorage.setItem("lt-saved", JSON.stringify(a)); return true; }
+    catch (e) { toast("Couldn't save here (browser storage is full or blocked). Use Save backup file instead."); return false; }
+  }
+  function renderSaved(selectName) {
+    var sel = $("sv-list"), list = savedList();
+    sel.innerHTML = "";
+    if (!list.length) { var o = document.createElement("option"); o.value = ""; o.textContent = "Nothing saved yet"; sel.appendChild(o); }
+    list.forEach(function (it) {
+      var o = document.createElement("option"); o.value = it.name;
+      o.textContent = it.name + (it.savedAt ? "  (" + new Date(it.savedAt).toLocaleDateString() + ")" : "");
+      sel.appendChild(o);
+    });
+    if (selectName) sel.value = selectName;
+    $("b-load").disabled = $("b-del").disabled = !list.length;
+  }
+  function useState(st, logo) {
+    // Put a saved state in place and reload, so every control picks it up.
+    try {
+      localStorage.setItem("lt-maker", JSON.stringify(st));
+      if (logo !== undefined) { if (logo) localStorage.setItem("lt-logo", logo); else localStorage.removeItem("lt-logo"); }
+    } catch (e) { toast("Couldn't open it here (browser storage is full or blocked)."); return; }
+    location.reload();
+  }
+  $("b-save").onclick = function () {
+    var name = $("sv-name").value.trim() || ("Service " + new Date().toLocaleDateString());
+    var list = savedList(), entry = { name: name, savedAt: Date.now(), state: JSON.parse(JSON.stringify(state)) };
+    var i = list.map(function (it) { return it.name; }).indexOf(name);
+    if (i >= 0) list[i] = entry; else list.unshift(entry);
+    if (storeSaved(list)) { renderSaved(name); $("sv-name").value = ""; toast((i >= 0 ? "Updated: " : "Saved: ") + name); }
+  };
+  $("b-load").onclick = function () {
+    var name = $("sv-list").value, it = savedList().filter(function (x) { return x.name === name; })[0];
+    if (!it) return;
+    if (!confirm('Open "' + name + '"? What is on screen now will be replaced.')) return;
+    useState(it.state);
+  };
+  $("b-del").onclick = function () {
+    var name = $("sv-list").value; if (!name) return;
+    if (!confirm('Delete "' + name + '"?')) return;
+    storeSaved(savedList().filter(function (x) { return x.name !== name; })); renderSaved(); toast("Deleted: " + name);
+  };
+  $("b-export").onclick = function () {
+    var data = { app: "lower-third-maker", version: 1, exportedAt: new Date().toISOString(),
+      state: state, logo: logoOriginal || "", saved: savedList() };
+    var d = new Date(), stamp = d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
+    download(new Blob([JSON.stringify(data)], { type: "application/json" }), "lower-thirds-backup-" + stamp + ".json");
+    toast("Backup file saved. Keep it in your Overlays folder.");
+  };
+  $("b-import").onclick = function () { $("f-import").click(); };
+  $("f-import").addEventListener("change", function (e) {
+    var f = e.target.files && e.target.files[0]; if (!f) return;
+    var r = new FileReader();
+    r.onload = function () {
+      var data; try { data = JSON.parse(r.result); } catch (err) { data = null; }
+      if (!data || data.app !== "lower-third-maker" || !data.state) { toast("That file isn't a Lower Third Maker backup."); return; }
+      if (!confirm("Open this backup? What is on screen now will be replaced. Your saved services are kept and the backup's are added.")) return;
+      var have = savedList(), names = have.map(function (x) { return x.name; });
+      (data.saved || []).forEach(function (it) { if (it && it.name && names.indexOf(it.name) < 0) have.push(it); });
+      storeSaved(have);
+      useState(data.state, data.logo || "");
+    };
+    r.readAsText(f);
+  });
+
+  // ---------- Suggestions while typing (from the list and saved services) ----------
+  var lastSuggest = "";
+  function fillSuggestions() {
+    var programs = [$("f-program").value].concat(savedList().map(function (it) { return (it.state && it.state.program) || ""; }));
+    var key = programs.join("\u0000"); if (key === lastSuggest) return; lastSuggest = key;
+    var sets = { section: {}, role: {}, name: {} };
+    programs.join("\n").split("\n").forEach(function (line) {
+      if (!line.trim()) return;
+      var p = line.split("|").map(function (x) { return x.trim(); });
+      var sec = p.length >= 3 ? p[0] : "", role = p.length >= 3 ? p[1] : p.length === 2 ? p[0] : "", name = p[p.length - 1];
+      if (sec) sets.section[sec] = 1;
+      if (role) sets.role[role] = 1;
+      if (name && !/^name here$/i.test(name)) sets.name[name] = 1;
+    });
+    Object.keys(sets).forEach(function (k) {
+      var dl = $("dl-" + k); dl.innerHTML = "";
+      Object.keys(sets[k]).sort().forEach(function (v) { var o = document.createElement("option"); o.value = v; dl.appendChild(o); });
+    });
+  }
+
   function load() {
     try {
       var s = JSON.parse(localStorage.getItem("lt-maker") || "null");
@@ -1106,6 +1212,7 @@ details.more .inline { margin-top: 2px; }
   }
   function save(s) { try { localStorage.setItem("lt-maker", JSON.stringify(s)); } catch (e) {} }
 
+  renderSaved();
   if (logoOriginal) measureLogo(logoOriginal, function () {});
   refreshLogo(false);
   waitForFonts().then(function () { update(true); });
