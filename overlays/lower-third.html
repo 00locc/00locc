@@ -451,10 +451,11 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   var app = document.getElementById("app");
   app.innerHTML =
     '<div class="maker">' +
-      '<h1>Lower Third Maker <span class="ver">Version 15</span></h1>' +
+      '<h1>Lower Third Maker <span class="ver">Version 16</span></h1>' +
       '<p class="sub">Type a name and role, pick a look, then <b>Copy Wirecast link</b> (for an animated Web Page shot) or <b>Download PNG</b> (a still image you can drag into Wirecast).</p>' +
-      '<div id="storeWarn"></div>' +
-      '<p class="autosave"><span id="saveStatus">Everything you type is kept automatically in this browser.</span> Use <b>Save this service</b> (under the list) to keep named copies.</p>' +
+      '<div id="storeWarn"></div><div id="freshNote"></div>' +
+      '<p class="autosave"><span id="saveStatus">Everything you type is kept automatically in this browser.</span> Use <b>Save this service</b> (under the list) to keep named copies. ' +
+        '<button class="btn sm" type="button" id="b-import-top">Open backup file</button></p>' +
       '<datalist id="dl-section"></datalist><datalist id="dl-role"></datalist><datalist id="dl-name"></datalist>' +
       '<div class="grid">' +
         '<div class="card">' +
@@ -654,6 +655,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       textStyle: textStyle, tagScale: tagScale };
     syncStyleControls();
     fillSuggestions();
+    var fresh = $("freshNote"); if (fresh && fresh.innerHTML && $("f-program").value !== SAMPLE_PROGRAM) fresh.innerHTML = "";
     // Pickers show the current colour, or the look's default when not changed.
     $("c-plate").value = extraColors.plate || (o.theme === "light" ? "#ffffff" : "#0c162e");
     $("c-name").value = extraColors.name || (o.theme === "light" ? "#0f1b33" : "#ffffff");
@@ -1139,9 +1141,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 
   // ---------- Helpers ----------
   var toastTimer;
-  function toast(msg) {
+  function toast(msg, ms) {
     var t = $("toast"); t.textContent = msg; t.classList.add("show");
-    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.classList.remove("show"); }, 3200);
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.classList.remove("show"); }, ms || 3200);
   }
   // ---------- Saved services ----------
   function savedList() {
@@ -1194,9 +1196,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       state: state, logo: logoOriginal || "", saved: savedList() };
     var d = new Date(), stamp = d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
     download(new Blob([JSON.stringify(data)], { type: "application/json" }), "lower-thirds-backup-" + stamp + ".json");
-    toast("Backup file saved. Keep it in your Overlays folder.");
+    toast("Saved to your Downloads folder as lower-thirds-backup-" + stamp + ".json. Move it into your Overlays folder to keep it safe.", 8000);
   };
-  $("b-import").onclick = function () { $("f-import").click(); };
+  $("b-import").onclick = $("b-import-top").onclick = function () { $("f-import").click(); };
   $("f-import").addEventListener("change", function (e) {
     var f = e.target.files && e.target.files[0]; if (!f) return;
     var r = new FileReader();
@@ -1272,6 +1274,11 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   }
 
   renderSaved();
+  if (!savedList().length && $("f-program").value === SAMPLE_PROGRAM) {
+    $("freshNote").innerHTML = '<div class="warn soft"><b>Looking for something you saved before?</b> ' +
+      'If you clicked <b>Save backup file</b>, it went to your <b>Downloads</b> folder (or wherever you moved it). ' +
+      'Click <b>Open backup file</b> below and pick the file named <b>lower-thirds-backup-…json</b>.</div>';
+  }
   if (logoOriginal) measureLogo(logoOriginal, function () {});
   refreshLogo(false);
   waitForFonts().then(function () { update(true); });
