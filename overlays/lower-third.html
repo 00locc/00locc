@@ -162,6 +162,10 @@ input[type=color] { width: 44px; height: 38px; border: 1px solid var(--line); bo
 .seg button + button { border-left: 1px solid var(--line); }
 .seg button.on { background: var(--brand); color: #fff; }
 .checks { display: flex; gap: 16px; flex-wrap: wrap; }
+.rt { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 10px; padding: 8px; border: 1px dashed var(--line); border-radius: 8px; }
+.rt-label { font-size: 12px; font-weight: 600; color: var(--muted); width: 100%; }
+.rt .btn { min-width: 34px; }
+.rt-color { width: 34px; height: 30px; border: 1px solid var(--line); border-radius: 6px; padding: 1px; background: var(--page); }
 details.more { margin-top: 12px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
 details.more summary { cursor: pointer; font-size: 14px; font-weight: 600; }
 details.more .inline { margin-top: 2px; }
@@ -262,10 +266,10 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     var am = /^#?([0-9a-f]{6})$/i.exec(o.accent || DEFAULTS.accent), lum = 1;
     if (am) { var an = parseInt(am[1], 16); lum = (0.299 * (an >> 16) + 0.587 * ((an >> 8) & 255) + 0.114 * (an & 255)) / 255; }
     stage.style.setProperty("--pill-ink", lum < 0.55 ? "#ffffff" : "#111827");
-    stage.querySelector(".pill").textContent = o.section || "";
-    stage.querySelector(".name").textContent = o.name || "";
-    stage.querySelector(".role").textContent = o.role || "";
-    stage.querySelector(".detail").textContent = o.detail || "";
+    renderRich(stage.querySelector(".pill"), o.section);
+    renderRich(stage.querySelector(".name"), o.name);
+    renderRich(stage.querySelector(".role"), o.role);
+    renderRich(stage.querySelector(".detail"), o.detail);
     var hexA = function (hex, a) {
       var m = /^#?([0-9a-f]{6})$/i.exec(hex || ""); if (!m) return "";
       var n = parseInt(m[1], 16); return "rgba(" + (n >> 16) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + a + ")";
@@ -373,6 +377,34 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   };
   var FONTS = ["Montserrat", "Avenir Next", "Helvetica Neue", "Futura", "Gill Sans", "Optima", "Arial", "Verdana",
     "Trebuchet MS", "Georgia", "Palatino", "Baskerville", "Times New Roman", "Didot", "Impact"];
+  // Styled words inside a line: [b]bold[/b] [i]italic[/i] [u]underline[/u] [color=#d4a63a]colour[/color] [size=125]bigger[/size]
+  var TAG_RE = /\[(\/?)(b|i|u|color|size)(?:=(#[0-9a-fA-F]{6}|\d{1,3}))?\]/g;
+  function plainText(t) { return String(t || "").replace(TAG_RE, ""); }
+  function renderRich(el, text) {
+    text = String(text || "");
+    el.textContent = "";
+    var stack = [el], last = 0, m;
+    TAG_RE.lastIndex = 0;
+    while ((m = TAG_RE.exec(text))) {
+      if (m.index > last) stack[stack.length - 1].appendChild(document.createTextNode(text.slice(last, m.index)));
+      last = TAG_RE.lastIndex;
+      var tag = m[2];
+      if (m[1] === "/") {
+        for (var i = stack.length - 1; i > 0; i--) if (stack[i].getAttribute("data-tag") === tag) { stack.length = i; break; }
+        continue;
+      }
+      var sp = document.createElement("span");
+      sp.setAttribute("data-tag", tag);
+      if (tag === "b") sp.style.fontWeight = "bolder";
+      else if (tag === "i") sp.style.fontStyle = "italic";
+      else if (tag === "u") { sp.style.textDecoration = "underline"; sp.style.textUnderlineOffset = "0.12em"; }
+      else if (tag === "color" && m[3] && m[3].charAt(0) === "#") sp.style.color = m[3];
+      else if (tag === "size" && m[3] && m[3].charAt(0) !== "#") sp.style.fontSize = (Math.max(30, Math.min(300, +m[3])) / 100) + "em";
+      stack[stack.length - 1].appendChild(sp);
+      stack.push(sp);
+    }
+    if (last < text.length) stack[stack.length - 1].appendChild(document.createTextNode(text.slice(last)));
+  }
   function textStyleOf(o, k) { return Object.assign({}, TEXT_DEFAULTS[k], (o.textStyle || {})[k] || {}); }
   function applyTextStyle(el, v) {
     el.style.fontFamily = v.font === "Montserrat" ? "" : '"' + v.font + '", "Montserrat", sans-serif';
@@ -464,7 +496,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   var app = document.getElementById("app");
   app.innerHTML =
     '<div class="maker">' +
-      '<h1>Lower Third Maker <span class="ver">Version 17</span></h1>' +
+      '<h1>Lower Third Maker <span class="ver">Version 18</span></h1>' +
       '<p class="sub">Type a name and role, pick a look, then <b>Copy Wirecast link</b> (for an animated Web Page shot) or <b>Download PNG</b> (a still image you can drag into Wirecast).</p>' +
       '<div id="storeWarn"></div><div id="freshNote"></div>' +
       '<p class="autosave"><span id="saveStatus">Everything you type is kept automatically in this browser.</span> Use <b>Save this service</b> (under the list) to keep named copies. ' +
@@ -477,6 +509,15 @@ https://github.com/nodeca/pako/blob/main/LICENSE
           '<label for="f-role">Role</label><input type="text" id="f-role" list="dl-role" placeholder="e.g. Scripture Reading">' +
           '<label for="f-name">Name</label><input type="text" id="f-name" list="dl-name" placeholder="e.g. Elder Kwame Asante">' +
           '<label for="f-detail">Subheading (optional)</label><input type="text" id="f-detail" list="dl-detail" placeholder="e.g. John 3:16  or  Hymn #100 – Great Is Thy Faithfulness">' +
+          '<div class="rt" data-rt><span class="rt-label">Style only some words: highlight them in a box, then click</span>' +
+            '<button type="button" class="btn sm" data-act="b" title="Bold"><b>B</b></button>' +
+            '<button type="button" class="btn sm" data-act="i" title="Italic"><i>I</i></button>' +
+            '<button type="button" class="btn sm" data-act="u" title="Underline"><u>U</u></button>' +
+            '<input type="color" class="rt-color" value="#d4a63a" title="Pick a colour, then click Colour">' +
+            '<button type="button" class="btn sm" data-act="color">Colour</button>' +
+            '<button type="button" class="btn sm" data-act="bigger" title="Bigger">A+</button>' +
+            '<button type="button" class="btn sm" data-act="smaller" title="Smaller">A−</button>' +
+            '<button type="button" class="btn sm" data-act="clear" title="Remove styling from the highlighted words (or the whole box)">Clear</button></div>' +
           '<label for="f-theme">Look</label><select id="f-theme"></select>' +
           '<details class="more" id="styleBox"><summary>Text style (font, size, boldness…)</summary>' +
             '<div class="seg" id="styleSeg"><button type="button" data-t="name">Name</button><button type="button" data-t="role">Role</button><button type="button" data-t="detail">Subheading</button><button type="button" data-t="tag">Tag</button></div>' +
@@ -538,6 +579,15 @@ https://github.com/nodeca/pako/blob/main/LICENSE
           '<div class="card" style="margin-top:18px">' +
             '<h2>Whole service at once</h2>' +
             '<div class="hint" style="margin:0 0 8px">One per line: <b>Section | Role | Name | Subheading</b> (the subheading is optional). Uses the look and colour chosen above.</div>' +
+            '<div class="rt" data-rt><span class="rt-label">Style only some words: highlight them in a box, then click</span>' +
+            '<button type="button" class="btn sm" data-act="b" title="Bold"><b>B</b></button>' +
+            '<button type="button" class="btn sm" data-act="i" title="Italic"><i>I</i></button>' +
+            '<button type="button" class="btn sm" data-act="u" title="Underline"><u>U</u></button>' +
+            '<input type="color" class="rt-color" value="#d4a63a" title="Pick a colour, then click Colour">' +
+            '<button type="button" class="btn sm" data-act="color">Colour</button>' +
+            '<button type="button" class="btn sm" data-act="bigger" title="Bigger">A+</button>' +
+            '<button type="button" class="btn sm" data-act="smaller" title="Smaller">A−</button>' +
+            '<button type="button" class="btn sm" data-act="clear" title="Remove styling from the highlighted words (or the whole box)">Clear</button></div>' +
             '<textarea id="f-program" spellcheck="false"></textarea>' +
             '<div class="btns"><button class="btn primary" id="b-zip">Download all PNGs (ZIP)</button></div>' +
             '<div class="list" id="list"></div>' +
@@ -684,6 +734,48 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   }
 
   ["f-section", "f-role", "f-name", "f-detail", "f-accent"].forEach(function (id) { $(id).addEventListener("input", function () { update(false); }); });
+  // ---- Style only some words: wrap the highlighted words in [b]...[/b] etc. ----
+  var RT_FIELDS = ["f-section", "f-role", "f-name", "f-detail", "a-tag", "a-main", "a-sub", "a-detail", "f-program"];
+  var rtField = null, rtSel = [0, 0];
+  RT_FIELDS.forEach(function (id) {
+    var el = $(id);
+    ["focus", "select", "keyup", "mouseup", "input"].forEach(function (ev) {
+      el.addEventListener(ev, function () { rtField = el; rtSel = [el.selectionStart, el.selectionEnd]; });
+    });
+  });
+  // Wrap each piece separately so styling never spans a "|" or a new line in the service list.
+  function wrapPieces(text, open, close) {
+    return text.split(/(\n|\|)/).map(function (piece) {
+      if (piece === "\n" || piece === "|" || !piece.trim()) return piece;
+      var lead = piece.match(/^\s*/)[0], trail = piece.match(/\s*$/)[0];
+      return lead + open + piece.trim() + close + trail;
+    }).join("");
+  }
+  function rtApply(act, colour) {
+    var el = rtField;
+    if (!el) { toast("Click into a text box and highlight some words first."); return; }
+    var a = rtSel[0], z = rtSel[1];
+    if (document.activeElement === el) { a = el.selectionStart; z = el.selectionEnd; }
+    var v = el.value, mid, out;
+    if (act === "clear") {
+      if (a === z) { a = 0; z = v.length; }
+      mid = v.slice(a, z).replace(TAG_RE, "");
+    } else {
+      if (a === z) { toast("Highlight some words first, then click the button."); el.focus(); return; }
+      var tag = act === "bigger" || act === "smaller" ? "size" : act;
+      var open = act === "color" ? "[color=" + colour + "]" : act === "bigger" ? "[size=125]" : act === "smaller" ? "[size=80]" : "[" + act + "]";
+      mid = wrapPieces(v.slice(a, z), open, "[/" + tag + "]");
+    }
+    out = v.slice(0, a) + mid + v.slice(z);
+    el.value = out;
+    el.focus(); el.setSelectionRange(a, a + mid.length); rtSel = [a, a + mid.length];
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("[data-rt] button"), function (btn) {
+    btn.addEventListener("mousedown", function (e) { e.preventDefault(); });  // keep the highlight in the text box
+    btn.onclick = function () { rtApply(btn.getAttribute("data-act"), btn.parentNode.querySelector(".rt-color").value); };
+  });
+
   $("b-adddetails").onclick = function () {
     var clean = function (id) { return $(id).value.replace(/\|/g, "/").trim(); };
     var sec = clean("f-section"), role = clean("f-role"), name = clean("f-name"), det = clean("f-detail");
@@ -1064,7 +1156,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   }
 
   function fileName(o) {
-    var s = [o.section, o.role, o.name, o.detail].filter(Boolean).join(" - ") || "lower-third";
+    var s = [o.section, o.role, o.name, o.detail].map(plainText).filter(Boolean).join(" - ") || "lower-third";
     return s.replace(/[\\/:*?"<>|]+/g, "").slice(0, 120) + ".png";
   }
 
@@ -1103,8 +1195,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     programItems().forEach(function (it) {
       var row = document.createElement("div"); row.className = "item";
       var meta = document.createElement("div"); meta.className = "meta";
-      var b = document.createElement("b"); b.textContent = it.name || "(no name)";
-      var s = document.createElement("span"); s.textContent = [it.section, it.role, it.detail].filter(Boolean).join(" · ");
+      var b = document.createElement("b"); b.textContent = plainText(it.name) || "(no name)";
+      var s = document.createElement("span"); s.textContent = [it.section, it.role, it.detail].map(plainText).filter(Boolean).join(" · ");
       meta.appendChild(b); meta.appendChild(s);
       var acts = document.createElement("div"); acts.className = "acts";
       var bl = document.createElement("button"); bl.className = "btn sm"; bl.textContent = "Link";
@@ -1246,6 +1338,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       var p = line.split("|").map(function (x) { return x.trim(); });
       var sec = p.length >= 3 ? p[0] : "", role = p.length >= 3 ? p[1] : p.length === 2 ? p[0] : "";
       var name = p.length >= 3 ? p[2] : p[p.length - 1], det = p.length >= 4 ? p.slice(3).join(" | ") : "";
+      sec = plainText(sec); role = plainText(role); name = plainText(name); det = plainText(det);
       if (det) sets.detail[det] = 1;
       if (sec) sets.section[sec] = 1;
       if (role) sets.role[role] = 1;
