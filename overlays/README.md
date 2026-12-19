@@ -50,3 +50,9 @@ Set up once per role:
 4. Drag the text in the preview so it sits inside the navy box.
 
 Each week: click the shot and type the new name in **Heading**.
+
+## Lyrics from ProPresenter: keep them readable
+`lyrics-band.png` is a see-through image that darkens only the bottom of the screen.
+In Wirecast, click your ProPresenter/lyrics shot, open **Shot Layers**, click **+**, add
+`lyrics-band.png`, and move it **below** the ProPresenter layer. The band then shows
+behind the words whenever the lyrics are live.
