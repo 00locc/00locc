@@ -189,7 +189,10 @@ details.more .inline { margin-top: 2px; }
 .editbar.on { display: block; }
 .editbar .btns { margin-top: 8px; }
 .item.editing { border-color: var(--brand); box-shadow: 0 0 0 2px rgba(29, 78, 216, .25); }
-.item { display: flex; gap: 10px; align-items: center; justify-content: space-between; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.item { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.inline-edit { width: 100%; border-top: 1px solid var(--line); padding-top: 4px; }
+.inline-edit .btns { margin-top: 10px; }
+.inline-edit .saved { font-size: 13px; color: #15803d; font-weight: 600; align-self: center; }
 .item .meta { min-width: 0; font-size: 13px; }
 .item .meta b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .item .meta span { color: var(--muted); font-size: 12px; }
@@ -502,7 +505,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   var app = document.getElementById("app");
   app.innerHTML =
     '<div class="maker">' +
-      '<h1>Lower Third Maker <span class="ver">Version 19</span></h1>' +
+      '<h1>Lower Third Maker <span class="ver">Version 20</span></h1>' +
       '<p class="sub">Type a name and role, pick a look, then <b>Copy Wirecast link</b> (for an animated Web Page shot) or <b>Download PNG</b> (a still image you can drag into Wirecast).</p>' +
       '<div id="storeWarn"></div><div id="freshNote"></div>' +
       '<p class="autosave"><span id="saveStatus">Everything you type is kept automatically in this browser.</span> Use <b>Save this service</b> (under the list) to keep named copies. ' +
@@ -511,7 +514,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       '<div class="grid">' +
         '<div class="card">' +
           '<h2>Details</h2>' +
-          '<div class="editbar" id="editBar">Editing <b id="editName"></b> from the service list. Change anything here, then save.' +
+          '<div class="editbar" id="editBar">Editing <b id="editName"></b> from the service list. Change it here or in the boxes under that slide, then click Save changes.' +
             '<div class="btns"><button class="btn primary sm" type="button" id="b-editsave">Save changes</button>' +
             '<button class="btn sm" type="button" id="b-editdone">Done editing</button></div></div>' +
           '<label for="f-section">Section tag</label><input type="text" id="f-section" list="dl-section" placeholder="e.g. Divine Service">' +
@@ -745,16 +748,22 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     renderList();
   }
 
-  ["f-section", "f-role", "f-name", "f-detail", "f-accent"].forEach(function (id) { $(id).addEventListener("input", function () { update(false); }); });
+  ["f-section", "f-role", "f-name", "f-detail", "f-accent"].forEach(function (id) {
+    $(id).addEventListener("input", function () {
+      var m = document.querySelector('[data-mirror="' + id + '"]');
+      if (m && m !== document.activeElement) m.value = $(id).value;
+      update(false);
+    });
+  });
   // ---- Style only some words: wrap the highlighted words in [b]...[/b] etc. ----
   var RT_FIELDS = ["f-section", "f-role", "f-name", "f-detail", "a-tag", "a-main", "a-sub", "a-detail", "f-program"];
   var rtField = null, rtSel = [0, 0];
-  RT_FIELDS.forEach(function (id) {
-    var el = $(id);
+  function registerRT(el) {
     ["focus", "select", "keyup", "mouseup", "input"].forEach(function (ev) {
       el.addEventListener(ev, function () { rtField = el; rtSel = [el.selectionStart, el.selectionEnd]; });
     });
-  });
+  }
+  RT_FIELDS.forEach(function (id) { registerRT($(id)); });
   // Wrap each piece separately so styling never spans a "|" or a new line in the service list.
   function wrapPieces(text, open, close) {
     return text.split(/(\n|\|)/).map(function (piece) {
@@ -783,10 +792,13 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     el.focus(); el.setSelectionRange(a, a + mid.length); rtSel = [a, a + mid.length];
     el.dispatchEvent(new Event("input", { bubbles: true }));
   }
-  Array.prototype.forEach.call(document.querySelectorAll("[data-rt] button"), function (btn) {
-    btn.addEventListener("mousedown", function (e) { e.preventDefault(); });  // keep the highlight in the text box
-    btn.onclick = function () { rtApply(btn.getAttribute("data-act"), btn.parentNode.querySelector(".rt-color").value); };
-  });
+  function bindToolbar(root) {
+    Array.prototype.forEach.call(root.querySelectorAll("[data-rt] button"), function (btn) {
+      btn.addEventListener("mousedown", function (e) { e.preventDefault(); });  // keep the highlight in the text box
+      btn.onclick = function () { rtApply(btn.getAttribute("data-act"), btn.parentNode.querySelector(".rt-color").value); };
+    });
+  }
+  bindToolbar(document);
 
   $("b-adddetails").onclick = function () {
     var clean = function (id) { return $(id).value.replace(/\|/g, "/").trim(); };
@@ -1211,8 +1223,34 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     });
   }
 
+  var listKey = "";
+  function freshItem(line, fallback) { return programItems().filter(function (x) { return x.line === line; })[0] || fallback; }
+  // The boxes that open under a slide when you click Edit. They mirror the boxes on the left.
+  function buildSlideEditor() {
+    var ed = document.createElement("div"); ed.className = "inline-edit";
+    [["f-section", "Section tag"], ["f-role", "Role"], ["f-name", "Name"], ["f-detail", "Subheading (optional)"]].forEach(function (f) {
+      var l = document.createElement("label"); l.textContent = f[1];
+      var inp = document.createElement("input"); inp.type = "text"; inp.value = $(f[0]).value;
+      inp.setAttribute("data-mirror", f[0]); inp.setAttribute("list", $(f[0]).getAttribute("list"));
+      inp.addEventListener("input", function () { $(f[0]).value = inp.value; update(false); });
+      registerRT(inp);
+      ed.appendChild(l); ed.appendChild(inp);
+    });
+    var tb = document.querySelector("[data-rt]").cloneNode(true); ed.appendChild(tb); bindToolbar(ed);
+    var btns = document.createElement("div"); btns.className = "btns";
+    var sv = document.createElement("button"); sv.type = "button"; sv.className = "btn primary"; sv.textContent = "Save changes";
+    sv.onclick = function () { $("b-editsave").click(); };
+    var dn = document.createElement("button"); dn.type = "button"; dn.className = "btn"; dn.textContent = "Done";
+    dn.onclick = function () { $("b-editdone").click(); };
+    btns.appendChild(sv); btns.appendChild(dn);
+    ed.appendChild(btns);
+    return ed;
+  }
   function renderList() {
     var list = $("list");
+    var key = $("f-program").value + "\u0000" + editingLine;
+    if (key === listKey && list.children.length) return;  // nothing changed; keeps typing in the slide editor smooth
+    listKey = key;
     list.innerHTML = "";
     programItems().forEach(function (it) {
       var row = document.createElement("div"); row.className = "item";
@@ -1222,17 +1260,20 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       meta.appendChild(b); meta.appendChild(s);
       var acts = document.createElement("div"); acts.className = "acts";
       var bl = document.createElement("button"); bl.className = "btn sm"; bl.textContent = "Link";
-      bl.onclick = function () { copy(linkFor(it), "Link copied for " + (it.name || "item")); };
+      bl.onclick = function () { copy(linkFor(freshItem(it.line, it)), "Link copied for " + (plainText(it.name) || "item")); };
       var bp = document.createElement("button"); bp.className = "btn sm"; bp.textContent = "PNG";
-      bp.onclick = function () { exportOne(it); };
+      bp.onclick = function () { exportOne(freshItem(it.line, it)); };
       var bv = document.createElement("button"); bv.className = "btn sm"; bv.textContent = "Edit";
       bv.title = "Open this slide on the left to change it";
       bv.onclick = function () {
+        if (editingLine === it.line) { $("b-editdone").click(); return; }
         $("f-section").value = it.section; $("f-role").value = it.role; $("f-name").value = it.name; $("f-detail").value = it.detail || "";
         editingLine = it.line;
-        update(true); $("editBar").scrollIntoView({ behavior: "smooth", block: "center" });
+        update(true);
+        var open = $("list").querySelector(".item.editing input[data-mirror='f-name']");
+        if (open) { open.focus(); open.closest(".item").scrollIntoView({ behavior: "smooth", block: "nearest" }); }
       };
-      if (it.line === editingLine) row.classList.add("editing");
+      if (it.line === editingLine) { row.classList.add("editing"); bv.textContent = "Close"; }
       var bx = document.createElement("button"); bx.className = "btn sm x"; bx.textContent = "✕";
       bx.title = "Remove from the list"; bx.setAttribute("aria-label", "Remove " + (it.name || "item"));
       bx.onclick = function () {
@@ -1244,7 +1285,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         update(false);
       };
       acts.appendChild(bv); acts.appendChild(bl); acts.appendChild(bp); acts.appendChild(bx);
-      row.appendChild(meta); row.appendChild(acts); list.appendChild(row);
+      row.appendChild(meta); row.appendChild(acts);
+      if (it.line === editingLine) row.appendChild(buildSlideEditor());
+      list.appendChild(row);
     });
   }
 
@@ -1269,6 +1312,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     $("f-program").value = lines.join("\n");
     update(false);
     toast("Saved changes to: " + plainText(name));
+    var btnRow = $("list").querySelector(".item.editing .inline-edit .btns");
+    if (btnRow) { var ok = document.createElement("span"); ok.className = "saved"; ok.textContent = "✓ Saved"; btnRow.appendChild(ok); }
   };
   $("b-editdone").onclick = function () { editingLine = null; update(false); };
 
